@@ -1,0 +1,1 @@
+# gupta-store-manager
