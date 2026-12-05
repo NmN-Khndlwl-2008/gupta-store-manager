@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="hi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171717"><title>Gupta Store Manager</title>
+<style>
+:root{--bg:#f5f5f2;--card:#fff;--ink:#191919;--muted:#6b7280;--line:#e5e7eb;--yellow:#facc15;--dark:#171717;--green:#15803d;--red:#b91c1c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--dark);color:white;padding:18px 16px;border-bottom:5px solid var(--yellow)}header h1{margin:0;font-size:22px}header p{margin:5px 0 0;color:#d1d5db;font-size:13px}
+.wrap{max-width:950px;margin:auto;padding:14px}.panel,.stat{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:22px;margin-top:4px}
+.tabs{display:flex;gap:8px;overflow:auto;margin:4px 0 14px}.tab,.secondary{border:1px solid var(--line);background:white;border-radius:9px;padding:10px 13px;font-weight:700;white-space:nowrap}.tab.active{background:var(--yellow);border-color:var(--yellow)}
+h2{font-size:17px;margin:0 0 12px}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{margin-bottom:11px}label{display:block;font-size:13px;font-weight:650;margin-bottom:5px}
+input,select{width:100%;border:1px solid #d1d5db;border-radius:9px;padding:11px;font:inherit;background:white;min-width:0}
+button{font:inherit;cursor:pointer}.primary{width:100%;border:0;border-radius:10px;background:var(--dark);color:white;padding:12px;font-weight:750}.secondary{padding:9px 12px}
+.item{border:1px solid var(--line);border-radius:10px;padding:11px;display:flex;justify-content:space-between;gap:10px;align-items:center;background:white;margin:7px 0}
+.item b{display:block}.item small,.muted{color:var(--muted);font-size:13px}.amt{font-weight:800;white-space:nowrap}.green{color:var(--green)}.red{color:var(--red)}.hidden{display:none!important}.empty{text-align:center;color:var(--muted);padding:18px}.pill{font-size:11px;padding:3px 7px;border-radius:20px;background:#fef3c7}
+#status{font-size:13px;padding:8px 10px;border-radius:8px;background:#fff7cc;margin:10px 0}#authPanel{max-width:480px;margin:18px auto}
+@media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head><body>
+<header><h1>🟨 Gupta Store Manager</h1><p>Gupta Building Material Store · Sales & Udhaar Ledger · Cloud Sync</p></header>
+<div class="wrap">
+<div id="authPanel" class="panel">
+<h2>दुकान के साझा अकाउंट में लॉगिन</h2>
+<p class="muted">तुम और पापा दोनों एक ही ईमेल और पासवर्ड इस्तेमाल करेंगे। अकाउंट एक बार बनाओ, फिर दूसरे फोन पर उसी से लॉगिन करो।</p>
+<div class="field"><label>Supabase Project URL</label><input id="projectUrl" placeholder="https://xxxx.supabase.co"></div>
+<div class="field"><label>Supabase Anon / Publishable Key</label><input id="anonKey" placeholder="eyJ... या sb_publishable_..."></div>
+<div class="field"><label>ईमेल</label><input id="email" type="email" autocomplete="username"></div>
+<div class="field"><label>पासवर्ड</label><input id="password" type="password" autocomplete="current-password"></div>
+<div class="row"><button id="signup" class="secondary">नया अकाउंट बनाएँ</button><button id="login" class="primary">लॉगिन</button></div>
+<p class="muted">Project URL और publishable/anon key Supabase Project Settings → API से मिलेंगे। Service role key कभी यहाँ न डालें।</p>
+</div>
+<div id="app" class="hidden">
+<div class="row" style="align-items:center"><div id="who" class="muted"></div><button id="logout" class="secondary">लॉगआउट</button></div>
+<div id="status">कनेक्शन जाँचा जा रहा है…</div>
+<div class="tabs"><button class="tab active" data-tab="home">डैशबोर्ड</button><button class="tab" data-tab="sale">बिक्री जोड़ें</button><button class="tab" data-tab="udhaar">उधार / ग्राहक</button><button class="tab" data-tab="history">हिसाब-किताब</button></div>
+<section id="home">
+<div class="grid"><div class="stat"><small>आज की कुल बिक्री</small><strong id="todaySales">₹0</strong></div><div class="stat"><small>आज प्राप्त रकम</small><strong id="todayPaid">₹0</strong></div><div class="stat"><small>आज का नया उधार</small><strong id="todayCredit">₹0</strong></div><div class="stat"><small>कुल बकाया उधार</small><strong id="totalDue">₹0</strong></div></div>
+<div class="panel"><h2>आज की बिक्री</h2><div id="todayList"></div></div><div class="panel"><h2>बकाया ग्राहक</h2><div id="dueList"></div></div>
+</section>
+<section id="sale" class="hidden"><div class="panel"><h2>नई बिक्री दर्ज करें</h2><form id="saleForm">
+<div class="row"><div class="field"><label>तारीख</label><input id="saleDate" type="date" required></div><div class="field"><label>ग्राहक का नाम</label><input id="saleName" required></div></div>
+<div class="row"><div class="field"><label>सामान</label><select id="saleProduct"><option>सीमेंट</option><option>सरिया</option><option>स्टोन</option><option>अन्य बिल्डिंग मटेरियल</option></select></div><div class="field"><label>मात्रा / विवरण</label><input id="saleQty" placeholder="20 बोरी / 2 टन"></div></div>
+<div class="row"><div class="field"><label>कुल बिल (₹)</label><input id="saleAmount" type="number" min=".01" step=".01" required></div><div class="field"><label>अभी प्राप्त (₹)</label><input id="salePaid" type="number" min="0" step=".01" value="0" required></div></div>
+<div class="field"><label>भुगतान तरीका</label><select id="saleMode"><option>Cash</option><option>UPI</option><option>Bank</option><option>अभी भुगतान नहीं</option><option>अन्य</option></select></div>
+<div class="field"><label>नोट</label><input id="saleNote"></div><button class="primary">बिक्री सेव करें</button></form></div></section>
+<section id="udhaar" class="hidden"><div class="panel"><h2>ग्राहक का खाता</h2><div class="field"><label>ग्राहक चुनें</label><select id="customerSelect"><option value="">ग्राहक चुनें</option></select></div><div id="customerSummary" class="muted">ग्राहक चुनें।</div></div>
+<div class="panel"><h2>ग्राहक से भुगतान प्राप्त करें</h2><form id="payForm"><div class="field"><label>ग्राहक का नाम</label><input id="payName" list="customerNames" required><datalist id="customerNames"></datalist></div><div class="row"><div class="field"><label>रकम (₹)</label><input id="payAmount" type="number" min=".01" step=".01" required></div><div class="field"><label>तारीख</label><input id="payDate" type="date" required></div></div><div class="field"><label>तरीका</label><select id="payMode"><option>Cash</option><option>UPI</option><option>Bank</option><option>अन्य</option></select></div><div class="field"><label>नोट</label><input id="payNote"></div><button class="primary">भुगतान सेव करें</button></form></div><div class="panel"><h2>सभी ग्राहक</h2><div id="customerList"></div></div></section>
+<section id="history" class="hidden"><div class="panel"><h2>लेन-देन का हिसाब</h2><div class="row"><div class="field"><label>शुरुआत</label><input id="fromDate" type="date"></div><div class="field"><label>अंतिम तारीख</label><input id="toDate" type="date"></div></div><button class="secondary" id="filterBtn">हिसाब देखें</button><button class="secondary" id="clearFilter">सभी रिकॉर्ड</button><div id="historyList"></div></div></section>
+</div></div>
+<script>
+const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2}), today=()=>new Date().toLocaleDateString('en-CA');
+let sb=null, user=null, sales=[], payments=[], channel=null;
+const cfg=()=>({url:$('projectUrl').value.trim(),key:$('anonKey').value.trim()});
+function status(s){$('status').textContent=s}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function due(name){let k=name.toLowerCase();return sales.filter(x=>x.customer_name.toLowerCase()===k).reduce((a,x)=>a+Number(x.amount)-Number(x.paid),0)-payments.filter(x=>x.customer_name.toLowerCase()===k).reduce((a,x)=>a+Number(x.amount),0)}
+function names(){return [...new Set([...sales.map(x=>x.customer_name),...payments.map(x=>x.customer_name)])].sort((a,b)=>a.localeCompare(b))}
+function tab(t){document.querySelectorAll('section').forEach(x=>x.classList.add('hidden'));$(t).classList.remove('hidden');document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));render()}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+function saleCard(x){return `<div class="item"><div><b>${esc(x.customer_name)} <span class="pill">${esc(x.product)}</span></b><small>${x.sale_date} · ${esc(x.quantity||'')} · ${esc(x.payment_mode||'')}</small></div><div class="amt">${money(x.amount)}<br><small class="green">जमा ${money(x.paid)}</small><br><small class="red">बाकी ${money(Number(x.amount)-Number(x.paid))}</small></div></div>`}
+async function connect(){let c=cfg();if(!c.url||!c.key)throw Error('Project URL और Anon/Publishable Key भरें।');localStorage.setItem('gsm_url',c.url);localStorage.setItem('gsm_key',c.key);sb=window.supabase.createClient(c.url,c.key);return sb}
+async function refresh(){if(!sb||!user)return;let [a,b]=await Promise.all([sb.from('sales').select('*').order('sale_date',{ascending:false}),sb.from('payments').select('*').order('payment_date',{ascending:false})]);if(a.error)throw a.error;if(b.error)throw b.error;sales=a.data||[];payments=b.data||[];render();status('Cloud से sync पूरा · '+new Date().toLocaleTimeString('hi-IN'))}
+async function auth(mode){try{await connect();let email=$('email').value.trim(),password=$('password').value;if(!email||!password)throw Error('ईमेल और पासवर्ड भरें।');let r=mode==='signup'?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});if(r.error)throw r.error;if(mode==='signup'&&!r.data.session){alert('अकाउंट बन गया। ईमेल confirmation पूरा करके फिर लॉगिन करें।');return}user=r.data.user;await showApp()}catch(e){alert(e.message||String(e))}}
+async function showApp(){ $('authPanel').classList.add('hidden');$('app').classList.remove('hidden');$('who').textContent='लॉगिन: '+user.email;await refresh();if(channel)sb.removeChannel(channel);channel=sb.channel('store-live').on('postgres_changes',{event:'*',schema:'public',table:'sales'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'payments'},refresh).subscribe()}
+$('signup').onclick=()=>auth('signup');$('login').onclick=()=>auth('login');
+$('logout').onclick=async()=>{if(sb)await sb.auth.signOut();user=null;sales=[];payments=[];$('app').classList.add('hidden');$('authPanel').classList.remove('hidden')};
+async function saveSale(x){let {error}=await sb.from('sales').insert(x);if(error)throw error;await refresh()}
+async function savePayment(x){let {error}=await sb.from('payments').insert(x);if(error)throw error;await refresh()}
+$('saleDate').value=today();$('payDate').value=today();
+$('saleForm').onsubmit=async e=>{e.preventDefault();let amount=+$('saleAmount').value,paid=+$('salePaid').value;if(paid>amount){alert('प्राप्त रकम बिल से अधिक नहीं हो सकती।');return}try{await saveSale({user_id:user.id,sale_date:$('saleDate').value,customer_name:$('saleName').value.trim(),product:$('saleProduct').value,quantity:$('saleQty').value.trim(),amount,paid,payment_mode:$('saleMode').value,note:$('saleNote').value.trim()});e.target.reset();$('saleDate').value=today();$('salePaid').value='0';tab('home');alert('बिक्री Cloud में सेव हो गई।')}catch(err){alert(err.message)}};
+$('payForm').onsubmit=async e=>{e.preventDefault();let name=$('payName').value.trim(),amount=+$('payAmount').value;if(amount<=0)return;try{await savePayment({user_id:user.id,payment_date:$('payDate').value,customer_name:name,amount,payment_mode:$('payMode').value,note:$('payNote').value.trim()});e.target.reset();$('payDate').value=today();alert('भुगतान Cloud में सेव हो गया।')}catch(err){alert(err.message)}};
+function render(){let d=today(),s=sales.filter(x=>x.sale_date===d),sum=k=>s.reduce((a,x)=>a+Number(x[k]||0),0);$('todaySales').textContent=money(sum('amount'));$('todayPaid').textContent=money(sum('paid'));$('todayCredit').textContent=money(s.reduce((a,x)=>a+Number(x.amount)-Number(x.paid),0));$('totalDue').textContent=money(names().reduce((a,n)=>a+Math.max(0,due(n)),0));$('todayList').innerHTML=s.length?s.map(saleCard).join(''):'<div class="empty">आज की बिक्री दर्ज नहीं है।</div>';let ds=names().map(n=>({n,v:due(n)})).filter(x=>x.v>.009).sort((a,b)=>b.v-a.v);$('dueList').innerHTML=ds.length?ds.map(x=>`<div class="item"><b>${esc(x.n)}</b><span class="amt red">${money(x.v)}</span></div>`).join(''):'<div class="empty">कोई बकाया नहीं।</div>';$('customerSelect').innerHTML='<option value="">ग्राहक चुनें</option>'+names().map(n=>`<option>${esc(n)}</option>`).join('');$('customerNames').innerHTML=names().map(n=>`<option value="${esc(n)}">`).join('');$('customerList').innerHTML=names().map(n=>`<div class="item"><b>${esc(n)}</b><span class="amt ${due(n)>0?'red':'green'}">${money(Math.max(0,due(n)))}</span></div>`).join('')||'<div class="empty">अभी ग्राहक नहीं हैं।</div>';renderHistory()}
+$('customerSelect').onchange=()=>{let n=$('customerSelect').value;if(!n){$('customerSummary').textContent='ग्राहक चुनें।';return}let ss=sales.filter(x=>x.customer_name.toLowerCase()===n.toLowerCase()),pp=payments.filter(x=>x.customer_name.toLowerCase()===n.toLowerCase());$('customerSummary').innerHTML=`<b>${esc(n)}</b><br>कुल बिक्री: ${money(ss.reduce((a,x)=>a+Number(x.amount),0))}<br>बाद में जमा: ${money(pp.reduce((a,x)=>a+Number(x.amount),0))}<br><b class="red">बाकी उधार: ${money(Math.max(0,due(n)))}</b>`}
+function renderHistory(){let f=$('fromDate').value,t=$('toDate').value,arr=[...sales.map(x=>({...x,type:'sale',date:x.sale_date})),...payments.map(x=>({...x,type:'payment',date:x.payment_date}))].filter(x=>(!f||x.date>=f)&&(!t||x.date<=t)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);$('historyList').innerHTML=arr.map(x=>x.type==='sale'?saleCard(x):`<div class="item"><div><b>${esc(x.customer_name)} · भुगतान प्राप्त</b><small>${x.date} · ${esc(x.payment_mode||'')}</small></div><span class="amt green">${money(x.amount)}</span></div>`).join('')||'<div class="empty">कोई रिकॉर्ड नहीं।</div>'}
+$('filterBtn').onclick=renderHistory;$('clearFilter').onclick=()=>{$('fromDate').value='';$('toDate').value='';renderHistory()};
+(async()=>{let u=localStorage.getItem('gsm_url'),k=localStorage.getItem('gsm_key');if(u&&k){$('projectUrl').value=u;$('anonKey').value=k;try{await connect();let r=await sb.auth.getSession();if(r.data.session){user=r.data.session.user;await showApp()}}catch(e){console.warn(e)}}})();
+</script></body></html>
